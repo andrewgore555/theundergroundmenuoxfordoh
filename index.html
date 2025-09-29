@@ -1,0 +1,271 @@
+{\rtf1\ansi\ansicpg1252\cocoartf2822
+\cocoatextscaling0\cocoaplatform0{\fonttbl\f0\fswiss\fcharset0 Helvetica;}
+{\colortbl;\red255\green255\blue255;}
+{\*\expandedcolortbl;;}
+\margl1440\margr1440\vieww14460\viewh18380\viewkind0
+\pard\tx720\tx1440\tx2160\tx2880\tx3600\tx4320\tx5040\tx5760\tx6480\tx7200\tx7920\tx8640\pardirnatural\partightenfactor0
+
+\f0\fs24 \cf0 \
+    \
+<!doctype html>\
+<html lang="en">\
+<head>\
+  <meta charset="utf-8" />\
+  <meta name="viewport" content="width=device-width, initial-scale=1" />\
+  <title>The Underground Menu</title>\
+  <style>\
+    :root\{\
+      --bg:#f8fafc; --panel:#ffffff; --ink:#0f172a; --muted:#64748b; --accent:#111827;\
+      --border:#e5e7eb;\
+    \}\
+    *\{box-sizing:border-box\}\
+    body\{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,Inter,Arial,sans-serif;background:var(--bg);color:var(--ink)\}\
+    header\{position:sticky;top:0;background:rgba(255,255,255,.85);backdrop-filter:blur(6px);border-bottom:1px solid var(--border);\}\
+    .container\{max-width:1000px;margin:0 auto;padding:16px\}\
+    h1\{margin:8px 0 0;font-size:clamp(28px,4.5vw,44px);font-weight:800;letter-spacing:.5px;text-align:center\}\
+    .sub\{color:var(--muted);text-align:center;margin:6px 0 16px\}\
+    .chips\{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin:12px 0 4px\}\
+    .chip\{border:1px solid var(--border);background:var(--panel);padding:8px 12px;border-radius:999px;cursor:pointer\}\
+    .chip.active\{background:var(--accent);color:#fff;border-color:var(--accent)\}\
+    .panel\{background:var(--panel);border:1px solid var(--border);border-radius:14px;padding:14px;\}\
+    .row\{display:flex;gap:12px;flex-wrap:wrap;align-items:center\}\
+    .grow\{flex:1 1 220px\}\
+    input[type="search"],select\{padding:10px 12px;border-radius:10px;border:1px solid var(--border);width:100%;background:#fff\}\
+    .list\{width:100%;border-collapse:collapse;margin-top:8px\}\
+    .list th,.list td\{padding:10px;border-bottom:1px solid var(--border);vertical-align:middle\}\
+    .list th\{color:var(--muted);text-align:left;font-weight:600;background:#f6f7fb\}\
+    .rating\{display:flex;gap:6px;flex-wrap:wrap\}\
+    .rating button\{min-width:34px;height:34px;border-radius:8px;border:1px solid var(--border);background:#fff;cursor:pointer\}\
+    .rating button.active\{background:var(--accent);border-color:var(--accent);color:#fff\}\
+    .empty\{color:var(--muted);text-align:center;padding:32px\}\
+    footer\{color:var(--muted);font-size:12px;text-align:center;margin:22px 0 40px\}\
+    .crumbs\{font-size:13px;color:var(--muted);margin:8px 0\}\
+    .pill\{display:inline-block;padding:4px 8px;border-radius:999px;border:1px solid var(--border);font-size:12px;color:var(--muted)\}\
+  </style>\
+</head>\
+<body>\
+  <header>\
+    <div class="container">\
+      <h1>The Underground Menu</h1>\
+      <div class="sub">Community ratings for local favorites \'97 Oxford, Ohio</div>\
+      <div id="placeChips" class="chips" role="tablist" aria-label="Restaurants"></div>\
+    </div>\
+  </header>\
+\
+  <main class="container" id="content"></main>\
+  \
+  <footer>\
+    <div class="container">\
+      <p>\
+        This simple site stores votes in your browser so you can search and rate items (1\'9610). \
+        To aggregate averages across everyone, connect a tiny backend later (Supabase/Firebase). \
+      </p>\
+      <p class="pill">One vote per item per device \'97 you can change your vote anytime.</p>\
+    </div>\
+  </footer>\
+\
+  <script>\
+    // ---------------- Owner Data (edit this) ----------------\
+    // Add/remove restaurants and their menu items below.\
+    // Each place needs a unique "id" string. Each item needs unique "id" within the whole dataset.\
+    const PLACES = [\
+      \{ id: 'p1', name: 'Sunset Slice', items: [\
+        \{ id: 'p1_m1', name: 'Margherita' \},\
+        \{ id: 'p1_m2', name: 'Pepperoni' \},\
+        \{ id: 'p1_m3', name: 'BBQ Chicken' \},\
+      ]\},\
+      \{ id: 'p2', name: 'Pho & Co.', items: [\
+        \{ id: 'p2_m1', name: 'Pho Tai' \},\
+        \{ id: 'p2_m2', name: 'Banh Mi (Pork)' \},\
+        \{ id: 'p2_m3', name: 'Spring Rolls' \},\
+      ]\},\
+      \{ id: 'p3', name: 'The Taco Stand', items: [\
+        \{ id: 'p3_m1', name: 'Carne Asada Taco' \},\
+        \{ id: 'p3_m2', name: 'Al Pastor Taco' \},\
+        \{ id: 'p3_m3', name: 'Quesadilla' \},\
+      ]\},\
+    ];\
+\
+    // ---------------- Storage Keys ----------------\
+    const LS_TALLIES = 'underground_tallies_v1'; // \{ [itemId]: \{sum, count\} \}\
+    const LS_MYVOTES = 'underground_myvotes_v1'; // \{ [itemId]: 1..10 \}\
+\
+    function loadLS(key, fallback)\{\
+      try\{ return JSON.parse(localStorage.getItem(key)) ?? fallback; \}catch\{ return fallback; \}\
+    \}\
+    function saveLS(key, val)\{ try\{ localStorage.setItem(key, JSON.stringify(val)); \}catch\{\} \}\
+\
+    // ---------------- App State ----------------\
+    let tallies = loadLS(LS_TALLIES, \{\});\
+    let myVotes = loadLS(LS_MYVOTES, \{\});\
+    let activePlaceId = (location.hash.replace('#place/','')) || PLACES[0]?.id || '';\
+    \
+    // Handle hash routing between restaurants\
+    window.addEventListener('hashchange', () => \{\
+      activePlaceId = (location.hash.replace('#place/','')) || PLACES[0]?.id || '';\
+      render();\
+    \});\
+\
+    // ---------------- Helpers ----------------\
+    function getPlace(id)\{ return PLACES.find(p => String(p.id) === String(id)); \}\
+    function getItemsFor(placeId)\{\
+      const p = getPlace(placeId);\
+      return (p?.items ?? []).map(it => \{\
+        const rec = tallies[it.id] || \{ sum:0, count:0 \};\
+        const avg = rec.count ? (rec.sum/rec.count) : 0;\
+        return \{ ...it, sum:rec.sum, count:rec.count, avg, mine: myVotes[it.id] \};\
+      \});\
+    \}\
+\
+    function vote(itemId, value)\{\
+      value = Math.max(1, Math.min(10, Number(value)||0));\
+      const current = myVotes[itemId];\
+      const rec = tallies[itemId] || \{ sum:0, count:0 \};\
+      if(typeof current === 'number')\{\
+        // Replace previous vote: adjust sum, keep count\
+        rec.sum = rec.sum - current + value;\
+      \} else \{\
+        // New vote\
+        rec.sum += value;\
+        rec.count += 1;\
+      \}\
+      tallies[itemId] = rec;\
+      myVotes[itemId] = value;\
+      saveLS(LS_TALLIES, tallies);\
+      saveLS(LS_MYVOTES, myVotes);\
+      render();\
+    \}\
+\
+    function sortItems(items, mode)\{\
+      const arr = items.slice();\
+      if(mode === 'avg') arr.sort((a,b) => b.avg - a.avg);\
+      else if(mode === 'name') arr.sort((a,b) => a.name.localeCompare(b.name));\
+      return arr;\
+    \}\
+\
+    // ---------------- UI Builders ----------------\
+    function renderChips()\{\
+      const wrap = document.getElementById('placeChips');\
+      wrap.innerHTML = '';\
+      PLACES.forEach(p => \{\
+        const btn = document.createElement('button');\
+        btn.className = 'chip' + (p.id===activePlaceId ? ' active' : '');\
+        btn.textContent = p.name;\
+        btn.onclick = () => \{ location.hash = `#place/$\{p.id\}`; \};\
+        wrap.appendChild(btn);\
+      \});\
+    \}\
+\
+    function ratingControl(item)\{\
+      const div = document.createElement('div');\
+      div.className = 'rating';\
+      for(let n=1;n<=10;n++)\{\
+        const b = document.createElement('button');\
+        b.textContent = String(n);\
+        if(item.mine === n) b.classList.add('active');\
+        b.onclick = () => vote(item.id, n);\
+        div.appendChild(b);\
+      \}\
+      return div;\
+    \}\
+\
+    function renderMenu(place)\{\
+      const content = document.getElementById('content');\
+      content.innerHTML = '';\
+\
+      // Crumbs\
+      const crumbs = document.createElement('div');\
+      crumbs.className = 'crumbs';\
+      crumbs.textContent = `Menu: $\{place.name\}`;\
+      content.appendChild(crumbs);\
+\
+      // Controls\
+      const controls = document.createElement('div');\
+      controls.className = 'panel row';\
+\
+      const search = document.createElement('input');\
+      search.type = 'search';\
+      search.placeholder = 'Search items in this menu\'85';\
+      search.className = 'grow';\
+\
+      const sort = document.createElement('select');\
+      sort.innerHTML = `\
+        <option value="avg">Sort: Highest Average</option>\
+        <option value="name">Sort: A \uc0\u8594  Z</option>\
+      `;\
+\
+      controls.appendChild(search);\
+      controls.appendChild(sort);\
+      content.appendChild(controls);\
+\
+      // Table\
+      const tableWrap = document.createElement('div');\
+      tableWrap.className = 'panel';\
+      const table = document.createElement('table');\
+      table.className = 'list';\
+      table.innerHTML = `\
+        <thead>\
+          <tr>\
+            <th style="width:45%">Item</th>\
+            <th style="width:15%">Average</th>\
+            <th style="width:10%">Votes</th>\
+            <th>Rate (1\'9610)</th>\
+          </tr>\
+        </thead>\
+        <tbody></tbody>\
+      `;\
+      tableWrap.appendChild(table);\
+      content.appendChild(tableWrap);\
+\
+      const tbody = table.querySelector('tbody');\
+\
+      function refreshList()\{\
+        const q = (search.value||'').trim().toLowerCase();\
+        let items = getItemsFor(place.id);\
+        if(q) items = items.filter(i => i.name.toLowerCase().includes(q));\
+        items = sortItems(items, sort.value);\
+        tbody.innerHTML = '';\
+        if(items.length===0)\{\
+          const tr = document.createElement('tr');\
+          const td = document.createElement('td');\
+          td.colSpan = 4; td.className = 'empty';\
+          td.textContent = 'No matching items.';\
+          tr.appendChild(td); tbody.appendChild(tr);\
+          return;\
+        \}\
+        items.forEach(item => \{\
+          const tr = document.createElement('tr');\
+          const tdName = document.createElement('td');\
+          tdName.textContent = item.name;\
+          const tdAvg = document.createElement('td');\
+          tdAvg.textContent = item.count ? (item.avg.toFixed(2)) : '\'97';\
+          const tdCount = document.createElement('td');\
+          tdCount.textContent = String(item.count);\
+          const tdRate = document.createElement('td');\
+          tdRate.appendChild(ratingControl(item));\
+          tr.append(tdName, tdAvg, tdCount, tdRate);\
+          tbody.appendChild(tr);\
+        \});\
+      \}\
+\
+      search.addEventListener('input', refreshList);\
+      sort.addEventListener('change', refreshList);\
+      refreshList();\
+    \}\
+\
+    function render()\{\
+      renderChips();\
+      const place = getPlace(activePlaceId) || PLACES[0];\
+      if(!place)\{\
+        document.getElementById('content').innerHTML = '<div class="panel empty">No restaurants configured yet.</div>';\
+        return;\
+      \}\
+      renderMenu(place);\
+    \}\
+\
+    // initial\
+    render();\
+  </script>\
+</body>\
+</html>\
+}
